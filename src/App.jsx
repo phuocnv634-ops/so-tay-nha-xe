@@ -494,17 +494,37 @@ Nếu trường nào không có thông tin, để chuỗi rỗng "". Không gi�
         parts.push({ inlineData: { mimeType, data } });
       }
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig: { responseMimeType: 'application/json' }
-          })
+const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+      let res = null;
+      let lastErrorText = '';
+
+      for (const modelName of modelsToTry) {
+        const attempt = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': GEMINI_API_KEY
+            },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
+          }
+        );
+
+        if (attempt.ok) {
+          res = attempt;
+          break;
+        } else {
+          lastErrorText = await attempt.text();
         }
-      );
+      }
+
+      if (!res) {
+        throw new Error(`Không gọi được Gemini API: ${lastErrorText}`);
+      }
 
       const json = await res.json();
       const rawOutput = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
