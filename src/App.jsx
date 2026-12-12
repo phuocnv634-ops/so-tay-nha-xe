@@ -520,7 +520,7 @@ const compressSingleImage = (src, maxWidth = 1024, quality = 0.75) =>
       for (const p of parts) {
         if (p?.inlineData?.data) {
           const prefix = `data:${p.inlineData.mimeType || 'image/png'};base64,`;
-          const compressed = await compressSingleImage(`${prefix}${p.inlineData.data}`);
+          const compressed = await compressSingleImage(`${prefix}${p.inlineData.data}`, 800, 0.7);
           optimizedParts.push({
             inlineData: compressed || {
               mimeType: p.inlineData.mimeType || 'image/jpeg',
@@ -532,7 +532,7 @@ const compressSingleImage = (src, maxWidth = 1024, quality = 0.75) =>
         }
       }
 
-      const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
+      const modelsToTry = ['gemini-3.5-flash-lite'];
       let data = null;
       let lastErrorText = '';
 
