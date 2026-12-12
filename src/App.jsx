@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 
 // ============================================================================
-// 1. CẤU HÌNH FIREBASE & GEMINI API (THAY BẰNG KEY DỰ ÁN CỦA BẠN KHI DEPLOY)
+// 1. CẤU HÌNH FIREBASE & GEMINI API (THAY BẰNG KEY DỰ ÁN CỦA BẠN KHI DEPLOY).
 // ============================================================================
 const firebaseConfig = {
   apiKey: import.meta.env?.VITE_FIREBASE_API_KEY || "AIzaSyDg1ugjUTdMl-wWFCA2lFnn4I-LdVVjDcU",
