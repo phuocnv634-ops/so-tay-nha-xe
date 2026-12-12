@@ -535,7 +535,11 @@ const compressSingleImage = (src, maxWidth = 1024, quality = 0.75) =>
       const modelsToTry = ['gemini-3.5-flash-lite'];
       let data = null;
       let lastErrorText = '';
-
+      const startedAt = Date.now();
+const scanInterval = setInterval(() => {
+  const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+  setAiMessage(`Đang nén ảnh và đọc thông tin nhà xe... (${elapsedSec}s)`);
+}, 500);
       for (const modelName of modelsToTry) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 25000);
@@ -602,11 +606,13 @@ const compressSingleImage = (src, maxWidth = 1024, quality = 0.75) =>
       }
       setAiMessage('Không kết nối được AI, đã chuyển sang tách dữ liệu cơ bản.');
     } finally {
+      clearInterval(scanInterval);
       setIsExtracting(false);
     }
   };
 
   const processImageFile = (file) => {
+    setAiMessage('Đang nén ảnh và đọc thông tin nhà xe...');
     const reader = new FileReader();
     reader.onload = (ev) => {
       const dataUrl = ev.target?.result;
