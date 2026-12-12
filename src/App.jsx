@@ -550,84 +550,83 @@ const compressSingleImage = (src, maxWidth = 800, quality = 0.7) =>
         setAiMessage(`Đang nén ảnh và đọc thông tin nhà xe... (${elapsedSec}s)`);
       }, 500);
 
-      try {
-        for (const modelName of modelsToTry) {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 15000);
+      for (const modelName of modelsToTry) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 15000);
 
-          try {
-            const attempt = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${GEMINI_API_KEY}`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                signal: controller.signal,
-                body: JSON.stringify({
-                  contents: [{ parts: optimizedParts }],
-                  generationConfig: {
-                    responseMimeType: 'application/json',
-                    temperature: 0,
-                    maxOutputTokens: 300
-                  }
-                })
-              }
-            );
-
-            clearTimeout(timer);
-            const rawText = await attempt.text();
-
-            if (attempt.ok) {
-              data = JSON.parse(rawText);
-              break;
-            } else {
-              console.error(`Gemini error (${modelName} - ${attempt.status}):`, rawText);
-              lastErrorText = `${modelName} [HTTP ${attempt.status}]: ${rawText}`;
+        try {
+          const attempt = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${GEMINI_API_KEY}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify({
+                contents: [{ parts: optimizedParts }],
+                generationConfig: {
+                  responseMimeType: 'application/json',
+                  temperature: 0,
+                  maxOutputTokens: 300
+                }
+              })
             }
-          } catch (err) {
-            clearTimeout(timer);
-            const reason = err?.name === 'AbortError' ? 'Quá thời gian chờ (15s)' : err?.message || err;
-            console.error(`Gemini fetch error (${modelName}):`, reason);
-            lastErrorText = `${modelName}: ${reason}`;
+          );
+
+          clearTimeout(timer);
+          const rawText = await attempt.text();
+
+          if (attempt.ok) {
+            data = JSON.parse(rawText);
+            break;
+          } else {
+            console.error(`Gemini error (${modelName} - ${attempt.status}):`, rawText);
+            lastErrorText = `${modelName} [HTTP ${attempt.status}]: ${rawText}`;
           }
+        } catch (err) {
+          clearTimeout(timer);
+          const reason = err?.name === 'AbortError' ? 'Quá thời gian chờ (15s)' : err?.message || err;
+          console.error(`Gemini fetch error (${modelName}):`, reason);
+          lastErrorText = `${modelName}: ${reason}`;
         }
-
-        if (!data) {
-          throw new Error(`Không gọi được Gemini API: ${lastErrorText}`);
-        }
-
-        // Dừng bộ đếm ngay khi đã nhận được kết quả từ Gemini
-        stopTimer();
-
-        const rawOutput = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const cleanJson = rawOutput
-          .replace(/^```json\s*/i, '')
-          .replace(/^```\s*/i, '')
-          .replace(/\s*```$/i, '')
-          .trim();
-        const parsed = JSON.parse(cleanJson || '{}');
-
-        setFormData((prev) => ({
-          name: parsed.name || prev.name,
-          phone: normalizePhone(parsed.phone) || prev.phone,
-          route: parsed.route || prev.route,
-          origin: parsed.origin || prev.origin,
-          note: parsed.note || prev.note
-        }));
-
-        const totalSec = ((Date.now() - startedAt) / 1000).toFixed(1);
-        setAiMessage(`Đã lấy thông tin thành công (${totalSec}s). Hãy kiểm tra lại trước khi lưu!`);
-      } catch (err) {
-        stopTimer();
-        console.error('AI extract error:', err);
-        if (textPayload) {
-          const fallback = parseLocalTextFallback(textPayload);
-          setFormData((prev) => ({ ...prev, ...fallback }));
-        }
-        setAiMessage('Không kết nối được AI, đã chuyển sang tách dữ liệu cơ bản.');
-      } finally {
-        stopTimer();
-        setIsExtracting(false);
       }
+
+      if (!data) {
+        throw new Error(`Không gọi được Gemini API: ${lastErrorText}`);
+      }
+
+      // Dừng bộ đếm ngay khi đã nhận được kết quả từ Gemini
+      stopTimer();
+
+      const rawOutput = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const cleanJson = rawOutput
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      const parsed = JSON.parse(cleanJson || '{}');
+
+      setFormData((prev) => ({
+        name: parsed.name || prev.name,
+        phone: normalizePhone(parsed.phone) || prev.phone,
+        route: parsed.route || prev.route,
+        origin: parsed.origin || prev.origin,
+        note: parsed.note || prev.note
+      }));
+
+      const totalSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+      setAiMessage(`Đã lấy thông tin thành công (${totalSec}s). Hãy kiểm tra lại trước khi lưu!`);
+    } catch (err) {
+      stopTimer();
+      console.error('AI extract error:', err);
+      if (textPayload) {
+        const fallback = parseLocalTextFallback(textPayload);
+        setFormData((prev) => ({ ...prev, ...fallback }));
+      }
+      setAiMessage('Không kết nối được AI, đã chuyển sang tách dữ liệu cơ bản.');
+    } finally {
+      stopTimer();
+      setIsExtracting(false);
+    }
   };
 
   const processImageFile = (file) => {
