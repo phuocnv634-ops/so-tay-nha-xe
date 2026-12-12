@@ -494,33 +494,84 @@ Nếu trường nào không có thông tin, để chuỗi rỗng "". Không gi�
         parts.push({ inlineData: { mimeType, data } });
       }
 
-const modelsToTry = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3-flash-preview'];
+const compressSingleImage = (src, maxWidth = 1024, quality = 0.75) =>
+        new Promise((resolve) => {
+          if (!src || typeof src !== 'string') return resolve(null);
+          const img = new Image();
+          img.onload = () => {
+            const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return resolve(null);
+            ctx.drawImage(img, 0, 0, w, h);
+            const jpegDataUrl = canvas.toDataURL('image/jpeg', quality);
+            const [, base64] = jpegDataUrl.split(',');
+            resolve(base64 ? { mimeType: 'image/jpeg', data: base64 } : null);
+          };
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+
+      const optimizedParts = [];
+      for (const p of parts) {
+        if (p?.inlineData?.data) {
+          const prefix = `data:${p.inlineData.mimeType || 'image/png'};base64,`;
+          const compressed = await compressSingleImage(`${prefix}${p.inlineData.data}`);
+          optimizedParts.push({
+            inlineData: compressed || {
+              mimeType: p.inlineData.mimeType || 'image/jpeg',
+              data: p.inlineData.data
+            }
+          });
+        } else {
+          optimizedParts.push(p);
+        }
+      }
+
+      const modelsToTry = ['gemini-flash-latest', 'gemini-2.5-flash'];
       let data = null;
       let lastErrorText = '';
 
       for (const modelName of modelsToTry) {
-        const attempt = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${GEMINI_API_KEY}`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: { responseMimeType: 'application/json' }
-            })
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 18000);
+
+        try {
+          const attempt = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${GEMINI_API_KEY}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify({
+                contents: [{ parts: optimizedParts }],
+                generationConfig: {
+                  responseMimeType: 'application/json',
+                  temperature: 0.1
+                }
+              })
+            }
+          );
+
+          clearTimeout(timer);
+          const rawText = await attempt.text();
+
+          if (attempt.ok) {
+            data = JSON.parse(rawText);
+            break;
+          } else {
+            console.error(`Gemini error (${modelName} - ${attempt.status}):`, rawText);
+            lastErrorText = `${modelName} [HTTP ${attempt.status}]: ${rawText}`;
           }
-        );
-
-        const rawText = await attempt.text();
-
-        if (attempt.ok) {
-          data = JSON.parse(rawText);
-          break;
-        } else {
-          console.error(`Gemini error (${modelName} - ${attempt.status}):`, rawText);
-          lastErrorText = `${modelName} [HTTP ${attempt.status}]: ${rawText}`;
+        } catch (err) {
+          clearTimeout(timer);
+          const reason = err?.name === 'AbortError' ? 'Quá thời gian chờ (18s)' : err?.message || err;
+          console.error(`Gemini fetch error (${modelName}):`, reason);
+          lastErrorText = `${modelName}: ${reason}`;
         }
       }
 
@@ -535,7 +586,6 @@ const modelsToTry = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3-flash-
         .replace(/\s*```$/i, '')
         .trim();
       const parsed = JSON.parse(cleanJson || '{}');
-
       setFormData((prev) => ({
         name: parsed.name || prev.name,
         phone: normalizePhone(parsed.phone) || prev.phone,
