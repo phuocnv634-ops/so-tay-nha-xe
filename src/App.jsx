@@ -532,13 +532,13 @@ const compressSingleImage = (src, maxWidth = 1024, quality = 0.75) =>
         }
       }
 
-      const modelsToTry = ['gemini-flash-latest', 'gemini-2.5-flash'];
+      const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
       let data = null;
       let lastErrorText = '';
 
       for (const modelName of modelsToTry) {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 18000);
+        const timer = setTimeout(() => controller.abort(), 25000);
 
         try {
           const attempt = await fetch(
