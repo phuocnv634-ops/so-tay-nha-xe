@@ -495,7 +495,7 @@ Nếu trường nào không có thông tin, để chuỗi rỗng "". Không gi�
       }
 
 const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-      let res = null;
+      let data = null;
       let lastErrorText = '';
 
       for (const modelName of modelsToTry) {
@@ -514,21 +514,28 @@ const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']
           }
         );
 
+        const rawText = await attempt.text();
+
         if (attempt.ok) {
-          res = attempt;
+          data = JSON.parse(rawText);
           break;
         } else {
-          lastErrorText = await attempt.text();
+          console.error(`Gemini error (${modelName} - ${attempt.status}):`, rawText);
+          lastErrorText = `${modelName} [HTTP ${attempt.status}]: ${rawText}`;
         }
       }
 
-      if (!res) {
+      if (!data) {
         throw new Error(`Không gọi được Gemini API: ${lastErrorText}`);
       }
 
-      const json = await res.json();
-      const rawOutput = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      const parsed = JSON.parse(rawOutput);
+      const rawOutput = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const cleanJson = rawOutput
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      const parsed = JSON.parse(cleanJson || '{}');
 
       setFormData((prev) => ({
         name: parsed.name || prev.name,
