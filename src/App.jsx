@@ -881,12 +881,22 @@ const compressSingleImage = (src, maxWidth = 800, quality = 0.7) =>
     }
   };
 
+  // Mã dự phòng của riêng quản trị viên (dùng khi quên mã PIN nhóm)
+  const MASTER_PIN = import.meta.env.VITE_MASTER_PIN || '13579';
+
   const handleUnlockSubmit = (e) => {
     e.preventDefault();
-    if (pinInput.trim() === groupPin) {
+    const enteredPin = pinInput.trim();
+
+    if (enteredPin === groupPin) {
       sessionStorage.setItem('tm_unlocked_pin', groupPin);
       setIsUnlocked(true);
       setPinError('');
+    } else if (MASTER_PIN && enteredPin === MASTER_PIN) {
+      sessionStorage.setItem('tm_unlocked_pin', groupPin);
+      setIsUnlocked(true);
+      setPinError('');
+      showToast('Đã mở khóa bằng mã dự phòng! Hãy vào mục Mã PIN để đặt lại mã mới.');
     } else {
       setPinError('Mã PIN không đúng. Vui lòng hỏi quản lý nhóm!');
     }
